@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Warta dari WhatsApp
  * Description: Tempel teks warta jemaat dari grup WhatsApp, langsung jadi halaman warta yang rapi. Termasuk konversi massal warta lama dan cover dari gambar unggulan.
- * Version: 1.5.0
+ * Version: 1.5.1
  * Author: GKKK Jayapura
  * Requires at least: 5.8
  * Requires PHP: 7.4
@@ -12,7 +12,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'WWA_VER', '1.5.0' );
+define( 'WWA_VER', '1.5.1' );
 define( 'WWA_URL', plugin_dir_url( __FILE__ ) );
 define( 'WWA_DIR', plugin_dir_path( __FILE__ ) );
 
@@ -78,7 +78,17 @@ function wwa_find_existing( $ymd ) {
 			'fields'      => 'ids',
 		)
 	);
-	return $q ? (int) $q[0] : 0;
+	if ( $q ) {
+		return (int) $q[0];
+	}
+	// Cadangan: warta lama yang belum dikonversi, dicocokkan dari tanggal di judulnya.
+	$want = array_map( 'intval', explode( '-', $ymd ) );
+	foreach ( wwa_category_posts() as $p ) {
+		if ( ! get_post_meta( $p->ID, '_wwa_tanggal', true ) && wwa_title_date( $p ) === $want ) {
+			return (int) $p->ID;
+		}
+	}
+	return 0;
 }
 
 function wwa_excerpt( $res ) {
@@ -130,6 +140,12 @@ function wwa_save( $raw, $status ) {
 		'post_type'    => 'post',
 	) + wwa_date_fields( $res['tanggal'] );
 	if ( $id ) {
+		$lama = get_post( $id );
+		if ( $lama && ! get_post_meta( $id, '_wwa_raw', true ) && '' === (string) get_post_meta( $id, '_wwa_original', true ) ) {
+			update_post_meta( $id, '_wwa_original', wp_slash( $lama->post_content ) );
+			update_post_meta( $id, '_wwa_original_title', wp_slash( $lama->post_title ) );
+			update_post_meta( $id, '_wwa_original_date', $lama->post_date . '|' . $lama->post_date_gmt );
+		}
 		$post['ID'] = $id;
 		if ( 'publish' === $status || 'publish' !== get_post_status( $id ) ) {
 			$post['post_status'] = $status;
