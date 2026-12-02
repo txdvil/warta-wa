@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Warta dari WhatsApp
  * Description: Tempel teks warta jemaat dari grup WhatsApp, langsung jadi halaman warta yang rapi. Termasuk konversi massal warta lama dan cover dari gambar unggulan.
- * Version: 1.3.0
+ * Version: 1.4.0
  * Author: GKKK Jayapura
  * Requires at least: 5.8
  * Requires PHP: 7.4
@@ -12,7 +12,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'WWA_VER', '1.3.0' );
+define( 'WWA_VER', '1.4.0' );
 define( 'WWA_URL', plugin_dir_url( __FILE__ ) );
 define( 'WWA_DIR', plugin_dir_path( __FILE__ ) );
 
@@ -35,6 +35,7 @@ function wwa_opt( $key = null ) {
 				'thumb'         => 0,
 				'full'          => 1,
 				'cover'         => 1,
+				'tgl_warta'     => 1,
 			)
 		);
 		if ( ! $o['kategori'] ) {
@@ -86,6 +87,24 @@ function wwa_excerpt( $res ) {
 	return wp_trim_words( trim( preg_replace( '/\s+/', ' ', $excerpt ) ), 40 );
 }
 
+/** Field tanggal terbit = tanggal warta (08.00 waktu situs), tidak pernah di masa depan. */
+function wwa_date_fields( $tgl ) {
+	if ( ! $tgl || ! wwa_opt( 'tgl_warta' ) ) {
+		return array();
+	}
+	$tz  = wp_timezone();
+	$dt  = new DateTimeImmutable( sprintf( '%04d-%02d-%02d 08:00:00', $tgl[0], $tgl[1], $tgl[2] ), $tz );
+	$now = new DateTimeImmutable( 'now', $tz );
+	if ( $dt > $now ) {
+		$dt = $now;
+	}
+	return array(
+		'post_date'     => $dt->format( 'Y-m-d H:i:s' ),
+		'post_date_gmt' => $dt->setTimezone( new DateTimeZone( 'UTC' ) )->format( 'Y-m-d H:i:s' ),
+		'edit_date'     => true,
+	);
+}
+
 function wwa_apply_meta( $id, $raw, $res ) {
 	update_post_meta( $id, '_wwa_raw', wp_slash( $raw ) );
 	if ( $res['tanggal'] ) {
@@ -109,7 +128,7 @@ function wwa_save( $raw, $status ) {
 		'post_content' => "<!-- wp:html -->\n" . $res['html'] . "\n<!-- /wp:html -->",
 		'post_excerpt' => wwa_excerpt( $res ),
 		'post_type'    => 'post',
-	);
+	) + wwa_date_fields( $res['tanggal'] );
 	if ( $id ) {
 		$post['ID'] = $id;
 		if ( 'publish' === $status || 'publish' !== get_post_status( $id ) ) {
@@ -164,6 +183,9 @@ function wwa_reprocess( $post ) {
 		update_post_meta( $post->ID, '_wwa_original', wp_slash( $post->post_content ) );
 		update_post_meta( $post->ID, '_wwa_original_title', wp_slash( $post->post_title ) );
 	}
+	if ( '' === (string) get_post_meta( $post->ID, '_wwa_original_date', true ) ) {
+		update_post_meta( $post->ID, '_wwa_original_date', $post->post_date . '|' . $post->post_date_gmt );
+	}
 	$r = wp_update_post(
 		wp_slash(
 			array(
@@ -171,7 +193,7 @@ function wwa_reprocess( $post ) {
 				'post_title'   => $res['judul'],
 				'post_content' => "<!-- wp:html -->\n" . $res['html'] . "\n<!-- /wp:html -->",
 				'post_excerpt' => wwa_excerpt( $res ),
-			)
+			) + wwa_date_fields( $res['tanggal'] )
 		),
 		true
 	);
@@ -187,17 +209,18 @@ function wwa_restore( $post ) {
 	if ( '' === $orig ) {
 		return false;
 	}
-	wp_update_post(
-		wp_slash(
-			array(
-				'ID'           => $post->ID,
-				'post_content' => $orig,
-				'post_title'   => (string) get_post_meta( $post->ID, '_wwa_original_title', true ),
-				'post_excerpt' => '',
-			)
-		)
+	$upd = array(
+		'ID'           => $post->ID,
+		'post_content' => $orig,
+		'post_title'   => (string) get_post_meta( $post->ID, '_wwa_original_title', true ),
+		'post_excerpt' => '',
 	);
-	foreach ( array( '_wwa_original', '_wwa_original_title', '_wwa_raw', '_wwa_tanggal' ) as $k ) {
+	$od = explode( '|', (string) get_post_meta( $post->ID, '_wwa_original_date', true ) );
+	if ( 2 === count( $od ) ) {
+		$upd += array( 'post_date' => $od[0], 'post_date_gmt' => $od[1], 'edit_date' => true );
+	}
+	wp_update_post( wp_slash( $upd ) );
+	foreach ( array( '_wwa_original', '_wwa_original_title', '_wwa_original_date', '_wwa_raw', '_wwa_tanggal' ) as $k ) {
 		delete_post_meta( $post->ID, $k );
 	}
 	return true;
@@ -269,6 +292,7 @@ function wwa_page() {
 				'thumb'         => absint( $_POST['thumb'] ?? 0 ),
 				'full'          => empty( $_POST['full'] ) ? 0 : 1,
 				'cover'         => empty( $_POST['cover'] ) ? 0 : 1,
+				'tgl_warta'     => empty( $_POST['tgl_warta'] ) ? 0 : 1,
 			)
 		);
 		wp_safe_redirect( admin_url( 'edit.php?page=warta-wa&saved_settings=1' ) );
@@ -443,6 +467,9 @@ function wwa_page() {
 						</td></tr>
 						<tr><th>Tampilan penuh</th><td>
 							<label><input type="checkbox" name="full" value="1" <?php checked( $o['full'] ); ?>> Di halaman warta, sembunyikan judul/breadcrumb bawaan template dan lebarkan area isi (maks. 1200px).</label>
+						</td></tr>
+						<tr><th>Tanggal terbit</th><td>
+							<label><input type="checkbox" name="tgl_warta" value="1" <?php checked( $o['tgl_warta'] ); ?>> Samakan tanggal terbit dengan tanggal warta (pukul 08.00). Berlaku saat menerbitkan dan saat "Ubah semua". Warta untuk tanggal yang belum tiba memakai waktu sekarang supaya tidak terjadwal.</label>
 						</td></tr>
 						<tr><th>Cover</th><td>
 							<label><input type="checkbox" name="cover" value="1" <?php checked( $o['cover'] ); ?>> Tampilkan gambar unggulan sebagai cover di paling atas warta.</label>
