@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Warta dari WhatsApp
  * Description: Tempel teks warta jemaat dari grup WhatsApp, langsung jadi halaman warta yang rapi. Termasuk konversi massal warta lama dan cover dari gambar unggulan.
- * Version: 1.4.1
+ * Version: 1.4.2
  * Author: GKKK Jayapura
  * Requires at least: 5.8
  * Requires PHP: 7.4
@@ -12,7 +12,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'WWA_VER', '1.4.1' );
+define( 'WWA_VER', '1.4.2' );
 define( 'WWA_URL', plugin_dir_url( __FILE__ ) );
 define( 'WWA_DIR', plugin_dir_path( __FILE__ ) );
 
@@ -242,6 +242,54 @@ function wwa_category_posts() {
 		)
 	);
 }
+
+/**
+ * Setelah plugin diperbarui, render ulang otomatis semua warta yang sudah format baru
+ * (yang punya teks WA tersimpan), supaya perbaikan tampilan langsung berlaku.
+ */
+add_action(
+	'admin_init',
+	function () {
+		if ( get_option( 'wwa_rendered_ver' ) === WWA_VER || get_transient( 'wwa_rerender_lock' ) || ! current_user_can( 'edit_others_posts' ) ) {
+			return;
+		}
+		set_transient( 'wwa_rerender_lock', 1, 5 * MINUTE_IN_SECONDS );
+		if ( function_exists( 'set_time_limit' ) ) {
+			@set_time_limit( 300 ); // phpcs:ignore
+		}
+		$ids = get_posts(
+			array(
+				'post_type'   => 'post',
+				'post_status' => array( 'publish', 'draft', 'pending', 'future', 'private' ),
+				'meta_key'    => '_wwa_raw',
+				'numberposts' => -1,
+				'fields'      => 'ids',
+			)
+		);
+		$n = 0;
+		foreach ( $ids as $id ) {
+			if ( true === wwa_reprocess( get_post( $id ) ) ) {
+				++$n;
+			}
+		}
+		update_option( 'wwa_rendered_ver', WWA_VER, false );
+		delete_transient( 'wwa_rerender_lock' );
+		if ( $n ) {
+			set_transient( 'wwa_rerender_done', $n, 10 * MINUTE_IN_SECONDS );
+		}
+	}
+);
+
+add_action(
+	'admin_notices',
+	function () {
+		$n = get_transient( 'wwa_rerender_done' );
+		if ( $n && current_user_can( 'edit_others_posts' ) ) {
+			delete_transient( 'wwa_rerender_done' );
+			echo '<div class="notice notice-success is-dismissible"><p>Warta dari WhatsApp ' . esc_html( WWA_VER ) . ': ' . (int) $n . ' warta otomatis diperbarui ke tampilan terbaru.</p></div>';
+		}
+	}
+);
 
 /* ---------------------------------------------------------------- */
 /* Menu admin                                                        */
