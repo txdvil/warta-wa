@@ -1,0 +1,52 @@
+name: Rilis plugin
+
+# Setiap push ke main: kalau "Version:" di warta-wa.php naik dan tag-nya
+# belum ada, buat rilis GitHub baru berisi warta-wa.zip. Situs WordPress
+# lalu melihatnya sebagai pembaruan (otomatis atau lewat tombol "Cek update").
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Baca versi
+        id: v
+        run: |
+          VER=$(grep -m1 -E '^\s*\*\s*Version:' warta-wa.php | sed -E 's/.*Version:\s*//; s/\s+$//')
+          CONST=$(grep -m1 "define( 'WWA_VER'" warta-wa.php | sed -E "s/.*'WWA_VER', '([^']+)'.*/\1/")
+          if [ "$VER" != "$CONST" ]; then echo "::error::Header Version ($VER) beda dengan WWA_VER ($CONST)"; exit 1; fi
+          echo "ver=$VER" >> "$GITHUB_OUTPUT"
+          if git rev-parse "v$VER" >/dev/null 2>&1; then echo "ada=1" >> "$GITHUB_OUTPUT"; else echo "ada=0" >> "$GITHUB_OUTPUT"; fi
+
+      - name: Cek sintaks PHP
+        if: steps.v.outputs.ada == '0'
+        run: find . -name '*.php' -not -path './.git/*' -print0 | xargs -0 -n1 php -l
+
+      - name: Buat zip
+        if: steps.v.outputs.ada == '0'
+        run: |
+          mkdir -p build/warta-wa
+          rsync -a --exclude '.git' --exclude '.github' --exclude 'build' --exclude 'README.md' --exclude '.gitignore' ./ build/warta-wa/
+          cd build && zip -rq warta-wa.zip warta-wa
+
+      - name: Catatan rilis
+        if: steps.v.outputs.ada == '0'
+        run: |
+          PREV=$(git describe --tags --abbrev=0 2>/dev/null || true)
+          if [ -n "$PREV" ]; then git log --pretty='- %s' "$PREV"..HEAD > notes.md; else git log --pretty='- %s' > notes.md; fi
+
+      - name: Terbitkan rilis
+        if: steps.v.outputs.ada == '0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "v${{ steps.v.outputs.ver }}" build/warta-wa.zip --title "v${{ steps.v.outputs.ver }}" --notes-file notes.md --target "$GITHUB_SHA"
