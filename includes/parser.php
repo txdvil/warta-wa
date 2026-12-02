@@ -262,6 +262,15 @@ function wwa_h2( $badge, $judul ) {
 	return '<h2><span class="n">' . wwa_e( $badge ) . '</span>' . wwa_e( $judul ) . "</h2>\n";
 }
 
+function wwa_ic( $t ) {
+	return '<span class="ic ic-' . $t . '" aria-hidden="true"></span>';
+}
+
+/** "51 orang" atau "–". */
+function wwa_jml( $n, $unit = 'orang' ) {
+	return '' === (string) $n ? '–' : $n . ' ' . ( $unit ? $unit : 'orang' );
+}
+
 function wwa_rupiah( $s ) {
 	$n = preg_replace( '/\D/', '', $s );
 	return '' === $n ? '–' : 'Rp ' . number_format( (int) $n, 0, ',', '.' );
@@ -316,10 +325,10 @@ function wwa_k_counts( $text, array &$g, $carry = '' ) {
 			$g['hadir'] = $m[1];
 			$g['unit']  = strtolower( $m[2] );
 		} elseif ( preg_match( '/^(\d+)\s+(\p{L}[\p{L}\s\/]*)$/u', $part, $m ) ) {
-			$g['n'][] = array( mb_strtoupper( mb_substr( $m[2], 0, 1 ) ) . mb_substr( $m[2], 1 ), $m[1] );
-		} elseif ( preg_match( '/^(\p{L}[\p{L}\s\/\.]{0,30}?)\s*:?\s*(\d*)\s*(?:orang|anak|jiwa)?$/u', $part, $m ) && mb_strlen( $m[1] ) <= 20
+			$g['n'][] = array( mb_strtoupper( mb_substr( $m[2], 0, 1 ) ) . mb_substr( $m[2], 1 ), $m[1], 'orang' );
+		} elseif ( preg_match( '/^(\p{L}[\p{L}\s\/\.]{0,30}?)\s*:?\s*(\d*)\s*(orang|anak|jiwa)?$/iu', $part, $m ) && mb_strlen( $m[1] ) <= 20
 			&& ( '' !== $m[2] || ! preg_match( '/[\s\/]/', trim( $m[1] ) ) ) ) {
-			$g['n'][] = array( mb_strtoupper( mb_substr( trim( $m[1] ), 0, 1 ) ) . mb_substr( trim( $m[1] ), 1 ), $m[2] );
+			$g['n'][] = array( mb_strtoupper( mb_substr( trim( $m[1] ), 0, 1 ) ) . mb_substr( trim( $m[1] ), 1 ), $m[2], strtolower( $m[3] ?? '' ) ?: 'orang' );
 		} else {
 			return false;
 		}
@@ -345,7 +354,8 @@ function wwa_r_kehadiran( $s ) {
 		if ( '' === $p ) {
 			continue;
 		}
-		$bullet = false;
+		// "* Komisi Anak I" = poin (bukan teks tebal *...*).
+		$bullet = (bool) preg_match( '/^\*\s+[^*]+$/u', trim( $l ) );
 		if ( preg_match( '/^(?:[-–—•·▪►➤]|[\p{So}][\x{FE0F}]?)\s*(\S.*)$/u', $p, $m ) ) {
 			$p      = trim( $m[1] );
 			$bullet = true;
@@ -380,6 +390,9 @@ function wwa_r_kehadiran( $s ) {
 		if ( ! $bullet && ! preg_match( '/\d/', $p ) && ! preg_match( '/\p{Ll}/u', $p ) && ! preg_match( '/^KEBAKTIAN/i', $p ) && mb_strlen( $p ) > 3 ) {
 			$label = wwa_title( $p );
 			continue;
+		}
+		if ( ! $bullet && preg_match( '/^(komisi|rayon|kelas|persekutuan|doa)\b/iu', $p ) && ! preg_match( '/Rp/i', $p ) ) {
+			$bullet = true; // nama komisi/rayon tanpa tanda poin
 		}
 		$is_kb = preg_match( '/^kebaktian\b/i', $p ) && ! preg_match( '/Rp/i', $p );
 		if ( $bullet || $is_kb ) {
@@ -420,15 +433,15 @@ function wwa_r_kehadiran( $s ) {
 	if ( $kb ) {
 		$h .= '<div class="gw-grid">';
 		foreach ( $kb as $k ) {
-			$h .= '<div class="gw-card"><h3>' . wwa_e( wwa_title( $k['nama'] ) ) . '</h3><div class="gw-big">' . wwa_e( '' === $k['hadir'] ? '–' : $k['hadir'] )
+			$h .= '<div class="gw-card"><h3>' . wwa_e( wwa_title( $k['nama'] ) ) . '</h3><div class="gw-big">' . wwa_ic( 'org' ) . wwa_e( '' === $k['hadir'] ? '–' : $k['hadir'] )
 				. ' <small>' . wwa_e( $k['unit'] ) . ' hadir</small></div>';
 			if ( $k['rows'] || $k['n'] || $k['notes'] ) {
 				$h .= '<ul class="gw-rows">';
 				foreach ( $k['n'] as $n ) {
-					$h .= '<li><span>' . wwa_e( $n[0] ) . '</span><span>' . wwa_e( '' === $n[1] ? '–' : $n[1] ) . '</span></li>';
+					$h .= '<li><span>' . wwa_ic( 'org' ) . wwa_e( $n[0] ) . '</span><span>' . wwa_e( wwa_jml( $n[1], $n[2] ?? 'orang' ) ) . '</span></li>';
 				}
 				foreach ( $k['rows'] as $r ) {
-					$h .= '<li><span>' . wwa_e( $r[0] ) . '</span><span>' . wwa_e( wwa_rupiah( $r[1] ) ) . '</span></li>';
+					$h .= '<li><span>' . wwa_ic( 'koin' ) . wwa_e( $r[0] ) . '</span><span>' . wwa_e( wwa_rupiah( $r[1] ) ) . '</span></li>';
 				}
 				foreach ( $k['notes'] as $n ) {
 					$h .= '<li><span>' . wwa_e( $n ) . '</span><span></span></li>';
@@ -449,19 +462,24 @@ function wwa_r_kehadiran( $s ) {
 				$h .= "</div>\n";
 			}
 			$open = $k['label'];
-			$h   .= '<p class="gw-note"><strong>' . wwa_e( $open ) . '</strong></p><div class="gw-mini">';
+			$h   .= '<p class="gw-note"><strong>' . wwa_e( $open ) . '</strong></p><div class="gw-kom">';
 		}
-		$extra = array( $k['nama'] );
-		foreach ( $k['n'] as $n ) {
-			$extra[] = $n[0] . ' ' . ( '' === $n[1] ? '–' : $n[1] );
+		$h .= '<div class="gw-kc"><div class="nm">' . wwa_e( $k['nama'] ) . '</div><div class="hd">' . wwa_ic( 'org' )
+			. '<b>' . wwa_e( '' === $k['hadir'] ? '–' : $k['hadir'] ) . '</b> ' . wwa_e( $k['unit'] ) . '</div>';
+		if ( $k['n'] || $k['rows'] || $k['notes'] ) {
+			$h .= '<ul>';
+			foreach ( $k['n'] as $n ) {
+				$h .= '<li><span>' . wwa_ic( 'org' ) . wwa_e( $n[0] ) . '</span><b>' . wwa_e( wwa_jml( $n[1], $n[2] ?? 'orang' ) ) . '</b></li>';
+			}
+			foreach ( $k['rows'] as $r ) {
+				$h .= '<li><span>' . wwa_ic( 'koin' ) . wwa_e( $r[0] ) . '</span><b>' . wwa_e( wwa_rupiah( $r[1] ) ) . '</b></li>';
+			}
+			foreach ( $k['notes'] as $n ) {
+				$h .= '<li><span>' . wwa_e( $n ) . '</span></li>';
+			}
+			$h .= '</ul>';
 		}
-		foreach ( $k['rows'] as $r ) {
-			$extra[] = $r[0] . ' ' . wwa_rupiah( $r[1] );
-		}
-		foreach ( $k['notes'] as $n ) {
-			$extra[] = $n;
-		}
-		$h .= '<div><b>' . wwa_e( '' === $k['hadir'] ? '–' : $k['hadir'] ) . '</b><span>' . wwa_e( implode( ' · ', $extra ) ) . '</span></div>';
+		$h .= '</div>';
 	}
 	if ( null !== $open ) {
 		$h .= "</div>\n";

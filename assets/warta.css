@@ -105,3 +105,18 @@ body.wwa-full.single:not(.elementor-page) .entry-title,body.wwa-full .page-heade
 #wwa-warta .gw-cover+.gw-hero{position:relative;z-index:1;margin-left:24px;margin-right:24px}
 @media(max-width:600px){#wwa-warta .gw-cover{margin-bottom:-28px}#wwa-warta .gw-cover img{border-radius:12px}#wwa-warta .gw-cover+.gw-hero{margin-left:10px;margin-right:10px}}
 @media print{#wwa-warta .gw-cover{display:none}}
+#wwa-warta .ic{display:inline-block;flex:none;width:1em;height:1em;margin-right:6px;vertical-align:-.14em;background:currentColor;-webkit-mask:var(--ic) center/contain no-repeat;mask:var(--ic) center/contain no-repeat}
+#wwa-warta .ic-org{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='7' r='4'/%3E%3Cpath d='M6 21v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2'/%3E%3C/svg%3E");color:var(--ung2)}
+#wwa-warta .ic-koin{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M14.8 9a2 2 0 0 0-1.8-1h-2a2 2 0 1 0 0 4h2a2 2 0 1 1 0 4h-2a2 2 0 0 1-1.8-1'/%3E%3Cpath d='M12 6v2m0 8v2'/%3E%3C/svg%3E");color:#b8901a}
+#wwa-warta .gw-big .ic{font-size:24px;vertical-align:-.1em}
+#wwa-warta .gw-rows li>span:first-child{display:inline-flex;align-items:center}
+#wwa-warta .gw-kom{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));margin-top:10px}
+#wwa-warta .gw-kc{background:var(--bg);border:1px solid var(--bd);border-radius:12px;padding:12px 14px}
+#wwa-warta .gw-kc .nm{font-weight:700;color:var(--ung);font-size:14px;line-height:1.35}
+#wwa-warta .gw-kc .hd{display:flex;align-items:center;font-size:14px;color:var(--tx2);margin:6px 0 0}
+#wwa-warta .gw-kc .hd b{font-size:24px;color:var(--ung);margin-right:5px;line-height:1.1}
+#wwa-warta .gw-kc .hd .ic{font-size:20px}
+#wwa-warta .gw-kc ul{list-style:none;margin:8px 0 0;padding:0;font-size:13px}
+#wwa-warta .gw-kc li{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:5px 0;border-top:1px dashed var(--bd);margin:0}
+#wwa-warta .gw-kc li>span{display:inline-flex;align-items:center;color:var(--tx2)}
+#wwa-warta .gw-kc li b{white-space:nowrap;color:var(--tx)}

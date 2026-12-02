@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Warta dari WhatsApp
  * Description: Tempel teks warta jemaat dari grup WhatsApp, langsung jadi halaman warta yang rapi. Termasuk konversi massal warta lama dan cover dari gambar unggulan.
- * Version: 1.4.0
+ * Version: 1.4.1
  * Author: GKKK Jayapura
  * Requires at least: 5.8
  * Requires PHP: 7.4
@@ -12,7 +12,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'WWA_VER', '1.4.0' );
+define( 'WWA_VER', '1.4.1' );
 define( 'WWA_URL', plugin_dir_url( __FILE__ ) );
 define( 'WWA_DIR', plugin_dir_path( __FILE__ ) );
 
